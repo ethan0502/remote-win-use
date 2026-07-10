@@ -1,0 +1,40 @@
+# remote-win-use is a self-hosted fork of coasty-ai/open-computer-use, pruned
+# down to just remote-win/ + skills/ (see README.md). This .gitignore was
+# rewritten 2026-07-11 to match that tree — the original inherited dozens of
+# rules for Next.js/FastAPI/Electron/Supabase/campaigns paths that no longer
+# exist in this repo.
+
+# dependencies / build output (remote-win/ has its own nested .gitignore
+# too, but these unanchored rules cover it and any future sub-package)
+node_modules/
+dist/
+*.tsbuildinfo
+
+# per-machine target registry — connection params (SSH user/host, VPN IPs,
+# key paths) for real machines this repo controls. Never publish real ones;
+# keep only *.example.json as the documented template.
+remote-win/targets/*.json
+!remote-win/targets/example.json
+
+# env / secrets
+.env
+.env.*
+!.env.example
+
+# logs (dev.sh/dev.ps1 write logs/worker.log at the repo root)
+/logs/
+*.log
+
+# testing
+coverage/
+test-results/
+playwright-report/
+
+# misc
+.DS_Store
+*.pem
+*.tgz
+
+# editor/tool-local state — not meant to be shared
+.claude/
+.cursor/

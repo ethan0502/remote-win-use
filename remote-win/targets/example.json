@@ -1,0 +1,9 @@
+{
+  "sshTarget": "user@10.0.0.2",
+  "remoteBind": "10.0.0.2:8765",
+  "localTunnelPort": 18765,
+  "sshIdentity": "~/.ssh/id_ed25519",
+  "sshConnectTimeout": 8,
+  "taskName": "RemoteWinWorker",
+  "autostartWorker": true
+}
