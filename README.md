@@ -1,13 +1,15 @@
 # remote-win-use
 
-A private, self-hosted fork of [Open Computer Use](https://github.com/coasty-ai/open-computer-use),
-repurposed for one thing: driving a **remote Windows desktop from Claude Code
-on this Mac**, over a private VPN, with no hosted backend, no Supabase, no
-Stripe, no AWS.
+A private, self-hosted remote-desktop automation system, built using
+automation primitives originally from [Open Computer Use](https://github.com/coasty-ai/open-computer-use)
+but not maintained as a fork of it — this repo's history starts at its own
+initial commit. It does one thing: drive a **remote Windows desktop from
+Claude Code on this Mac**, over a private VPN, with no hosted backend, no
+Supabase, no Stripe, no AWS.
 
 Everything that matters lives under **[`remote-win/`](remote-win/)**. The rest
 of the tree (`app/`, `electron/`, `mcp/`, `backend/`-style infra) is vestigial
-upstream code from the original OSS project and is not part of this fork's
+upstream code from the original OSS project and is not part of this repo's
 actual usage — the automation *core* it shipped (`@nut-tree-fork/libnut` for
 input, PowerShell/bash for terminal, `puppeteer-core` for browser) was reused,
 but the product around it (chat UI, billing, multi-agent orchestration) was
@@ -498,6 +500,6 @@ not the manual.
 
 ## License
 
-Inherited from the upstream fork: [Apache License 2.0](LICENSE). This is now
+Inherited from Open Computer Use: [Apache License 2.0](LICENSE). This is now
 a private repository; the upstream project's hosted product, billing, and
 marketing material referenced in the original README no longer apply here.
