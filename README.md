@@ -32,16 +32,28 @@ reachable only over WireGuard. `remote-win/` bridges that gap with two small
 processes and a shared secret:
 
 ```
-┌───────────────────────────┐            ┌──────────────────────────────┐
-│   Mac (controller)        │            │   Windows target (worker)   │
-│                           │            │                              │
-│  Claude Code              │  HTTP +    │  remote-win worker            │
-│   └─ MCP: remote_win_*    │  WebSocket │   ├─ desktop  (libnut)        │
-│   └─ MCP: coreldraw_*     │  bearer    │   ├─ screenshot (PowerShell)  │
-│   └─ MCP: photoshop_*     │  token,    │   ├─ terminal (pwsh/cmd/bash) │
-│                           │  over VPN  │   ├─ windows / apps / files   │
-│  remote-win CLI           │◄──────────►│   └─ browser (puppeteer-core) │
-└───────────────────────────┘            └──────────────────────────────┘
+Mac (controller)
++---------------------+
+| Claude Code         |
+|   MCP: remote_win_* |
+|   MCP: coreldraw_*  |
+|   MCP: photoshop_*  |
+|                     |
+| remote-win CLI      |
++---------------------+
+      |
+      | HTTP + WebSocket, bearer token, over VPN
+      v
+
+Windows target (worker)
++----------------------------+
+| remote-win worker          |
+|   desktop  (libnut)        |
+|   screenshot (PowerShell)  |
+|   terminal (pwsh/cmd/bash) |
+|   windows / apps / files   |
+|   browser (puppeteer-core) |
++----------------------------+
 ```
 
 One Mac, many Windows (or Linux/macOS) targets. Each target gets its own
@@ -401,26 +413,39 @@ window they'd just opened — traced back to the same root cause. Worth
 internalizing once rather than rediscovering per subsystem:
 
 ```
-Windows session 0                         Windows session 1
-(services, SSH-spawned processes)         (interactive desktop)
-┌─────────────────────────────┐           ┌─────────────────────────────┐
-│  no window station           │           │  the actual monitor          │
-│  GUI apps launch, get a real │           │  remote-win worker runs      │
-│  PID, but create no visible  │           │  here (per Setup: "run in    │
-│  window                      │           │  the user's interactive      │
-│                              │           │  session")                   │
-│  coreldraw_* MCP server       │           │  remote_win_* tools act here │
-│  (spawned via SSH stdio)      │           │  CorelDRAW window, if open   │
-│  → its own headless           │           │  interactively, lives here   │
-│    CorelDRAW.Application COM  │           │  too — separate instance     │
-│    instance                   │           │  from the one in Session 0   │
-└─────────────────────────────┘           └─────────────────────────────┘
-      ▲                                          ▲
-      │ raw `ssh ... npx vitest`                  │ remote_win_run(...)
-      │ raw `ssh ... node mcp.js`                  │ (executes inside the
-      │ any ad hoc SSH command                     │  already-running,
-      │                                             │  already-interactive
-      │                                             │  worker process)
+Windows session 0 (services, SSH-spawned processes)
++---------------------------------------+
+| no window station                     |
+| GUI apps launch, get a real PID,      |
+| but create no visible window          |
+|                                       |
+| coreldraw_* MCP server                |
+| (spawned via SSH stdio)               |
+| -> its own headless                   |
+|    CorelDRAW.Application COM instance |
++---------------------------------------+
+      ^
+      | raw `ssh ... npx vitest`
+      | raw `ssh ... node mcp.js`
+      | any ad hoc SSH command
+
+Windows session 1 (interactive desktop)
++----------------------------------+
+| the actual monitor               |
+| remote-win worker runs here (per |
+| Setup: "run in the user's        |
+| interactive session")            |
+|                                  |
+| remote_win_* tools act here      |
+| CorelDRAW window, if open        |
+| interactively, lives here too -- |
+| separate instance from the one   |
+| in Session 0                     |
++----------------------------------+
+      ^
+      | remote_win_run(...)
+      | (executes inside the already-running,
+      |  already-interactive worker process)
 ```
 
 Practical rule: if something needs a *visible* window or must be verified
@@ -436,21 +461,39 @@ collide with whatever the user has open interactively.
 ## Multi-target model
 
 ```
-~/.claude.json (mcpServers)              remote-win/targets/*.json
-┌───────────────────────────┐            ┌───────────────────────┐
-│ remote-win-example           │  reads     │ example.json             │
-│  env.REMOTE_WIN_TARGET     │─────────►  │  sshTarget             │
-│    = "example"               │            │  remoteBind            │
-│  env.REMOTE_WIN_TOKEN      │  (token    │  localTunnelPort       │
-│    = <secret, kept here    │   never    │  sshIdentity           │
-│      only>                 │   in the   │  taskName              │
-│                            │   registry)│  autostartWorker       │
-│ coreldraw-mcp-example         │            └───────────────────────┘
-│ photoshop-mcp-example         │
-│                            │            Adding a second machine:
-│ remote-win-<new>            │───────►    1. new targets/<new>.json
-│ coreldraw-mcp-<new>          │           2. new mcpServers block
-└───────────────────────────┘            3. reconnect — zero code changes
+~/.claude.json (mcpServers)
++---------------------------------------------------+
+| remote-win-example                                |
+|   env.REMOTE_WIN_TARGET = "example"               |
+|   env.REMOTE_WIN_TOKEN = <secret, kept here only> |
+|                                                   |
+| coreldraw-mcp-example                             |
+| photoshop-mcp-example                             |
+|                                                   |
+| remote-win-<new>                                  |
+| coreldraw-mcp-<new>                               |
++---------------------------------------------------+
+      |
+      | reads ->  remote-win/targets/*.json
+      | (token never stored in the registry --
+      |  only in ~/.claude.json's env block)
+      v
+
+remote-win/targets/*.json
++-------------------+
+| example.json      |
+|   sshTarget       |
+|   remoteBind      |
+|   localTunnelPort |
+|   sshIdentity     |
+|   taskName        |
+|   autostartWorker |
++-------------------+
+
+Adding a second machine:
+  1. new targets/<new>.json
+  2. new mcpServers block
+  3. reconnect -- zero code changes
 ```
 
 Every wrapper script is invoked identically; only `REMOTE_WIN_TARGET` (and
