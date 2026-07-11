@@ -67,7 +67,7 @@ openssl rand -hex 32
 | Var | Required | Example | Purpose |
 | --- | --- | --- | --- |
 | `REMOTE_WIN_TOKEN` | yes (≥16 chars) | `<hex secret>` | shared bearer token |
-| `REMOTE_WIN_HOST` | no (`127.0.0.1`) | `10.0.0.2` | **bind the VPN interface** for remote access, not `0.0.0.0` |
+| `REMOTE_WIN_HOST` | no (`127.0.0.1`) | `10.0.0.2` | **bind the private-network interface** (VPN, LAN, etc.) for remote access, not `0.0.0.0` |
 | `REMOTE_WIN_PORT` | no (8765) | `8765` | listen port |
 | `REMOTE_WIN_TLS_KEY` / `REMOTE_WIN_TLS_CERT` | no | `C:\rw\key.pem` | optional TLS |
 | `REMOTE_WIN_SESSION_TTL_MS` | no (1800000) | | idle session reaping |
@@ -187,8 +187,8 @@ The wrapper is self-healing — each launch it:
 4. If that fails because **nothing is listening** (no tunnel yet), it opens a
    fresh SSH `-L` tunnel from `<sshTarget>` to `<remoteBind>` (e.g., for
    example: `user@10.0.0.2` → `10.0.0.2:8765`), with a short `ConnectTimeout`
-   so a downed VPN fails fast instead of hanging toward Claude Code's MCP
-   startup timeout.
+   so a downed network path fails fast instead of hanging toward Claude
+   Code's MCP startup timeout.
 5. If the tunnel comes up but the worker still doesn't answer `/ping` (worker
    process not running on the remote side — it does not auto-start on boot),
    it best-effort runs `Start-ScheduledTask -TaskName <taskName>` over SSH and
@@ -197,10 +197,11 @@ The wrapper is self-healing — each launch it:
    to stderr (visible via `claude mcp get remote-win-<name>` / Claude Code
    logs) instead of a generic timeout.
 
-None of this fixes a **down WireGuard VPN** — that requires the WireGuard.app
+None of this fixes a **down underlying network path** — if that's WireGuard
+(as in this repo's own deployment), recovery means the WireGuard.app
 GUI/menu bar (App Store builds manage tunnels via a network extension with no
-CLI/headless toggle); the wrapper just fails fast and says so instead of
-hanging.
+CLI/headless toggle); for any other transport, whatever brings that path back.
+Either way, the wrapper just fails fast and says so instead of hanging.
 
 Tunable via env (set in the MCP server's `env` block in `~/.claude.json`;
 each overrides the matching field in the target's registry file for that one
@@ -410,7 +411,8 @@ real document open/export smoke test pass on the target Windows machine.
 
 ## End-to-end usage flow
 
-1. Worker running on the Windows PC, bound to the VPN IP.
+1. Worker running on the Windows PC, bound to whatever IP the controller can
+   reach it on (VPN, LAN, etc.).
 2. Controller env set on the Mac; confirm reachability: `remote-win health`.
 3. The agent loop: `remote_win_screenshot` → read the image → decide →
    `remote_win_click`/`remote_win_type`/`remote_win_key` → screenshot again to
@@ -422,32 +424,34 @@ real document open/export smoke test pass on the target Windows machine.
 ## Security assumptions
 
 - Treat the worker as a full remote-control surface. It is protected **only** by
-  the bearer token and by binding to the VPN interface. Never expose it on
+  the bearer token and by binding to the private-network interface (VPN, LAN,
+  or whatever the controller actually reaches it through). Never expose it on
   `0.0.0.0` on an untrusted network; never commit the token.
 - Token is compared timing-safely; on the WS channel it travels in the `hello`
   frame body, not the URL.
 - Built-in guardrails (from the OSS code): catastrophic shell commands refused
   (`rm -rf /`, disk format, shutdown, fork bombs), credential paths blocked
   (`~/.ssh`, cloud creds), secrets stripped from spawned-shell env.
-- Prefer TLS (`REMOTE_WIN_TLS_*`) if the transport isn't already encrypted by
-  the VPN.
+- Prefer TLS (`REMOTE_WIN_TLS_*`) if the transport isn't already encrypted at
+  the network layer (a VPN gives you this for free; a plain LAN or SSH tunnel
+  may not).
 
 ## Troubleshooting
 
 | Symptom | Cause / fix |
 | --- | --- |
-| `cannot reach worker at …` | Worker not running, wrong `REMOTE_WIN_URL`, or VPN down. Test `curl http://10.0.0.2:8765/ping`. Bind `REMOTE_WIN_HOST` to the reachable interface. |
-| `remote-win-<name>` MCP server times out reconnecting (~30s) | The target's VPN/network path isn't up — no route to its `remoteBind` host, so the wrapper's SSH tunnel attempt hangs. For example: confirm with `ping 10.0.0.2`; if it fails, open WireGuard.app and activate the tunnel (App Store network-extension build — no headless CLI toggle), then retry. The wrapper fails fast (`ConnectTimeout`) instead of hanging the full 30s, so the error should surface sooner. |
+| `cannot reach worker at …` | Worker not running, wrong `REMOTE_WIN_URL`, or the network path (VPN, LAN, etc.) is down. Test `curl http://10.0.0.2:8765/ping`. Bind `REMOTE_WIN_HOST` to the reachable interface. |
+| `remote-win-<name>` MCP server times out reconnecting (~30s) | The target's network path isn't up — no route to its `remoteBind` host, so the wrapper's SSH tunnel attempt hangs. For example: confirm with `ping 10.0.0.2`; if it fails and you're on WireGuard, open WireGuard.app and activate the tunnel (App Store network-extension build — no headless CLI toggle); on another transport, bring that path back the equivalent way, then retry. The wrapper fails fast (`ConnectTimeout`) instead of hanging the full 30s, so the error should surface sooner. |
 | Wrapper logs `ERROR: REMOTE_WIN_TARGET is required` or `no registry file for target '<name>'` | `REMOTE_WIN_TARGET` is unset/misspelled, or `remote-win/targets/<name>.json` doesn't exist. The error lists available target files — check `remote-win/targets/*.json`. |
-| Wrapper logs `port <N> is bound by pid … but not answering /ping` | A previous SSH tunnel went stale (VPN dropped after it was established, or the worker behind it died) and left a dead listener on that target's `localTunnelPort`. The wrapper detects and kills it automatically before re-establishing; if you're debugging by hand: `lsof -n -ti TCP:<N> -sTCP:LISTEN \| xargs kill` (example's port is `18765`). |
-| Wrapper logs `tunnel is up but worker isn't responding` | The tunnel/VPN/SSH path is fine, but the worker process isn't running on the remote host — it does **not** auto-start on boot. The wrapper auto-starts it via that target's `taskName` scheduled task; if that still fails, SSH in and check manually (example: `Get-ScheduledTaskInfo -TaskName RemoteWinWorker` and `Get-Content C:\Users\user\remote-win\worker.log -Tail 30`). |
+| Wrapper logs `port <N> is bound by pid … but not answering /ping` | A previous SSH tunnel went stale (the network path dropped after it was established, or the worker behind it died) and left a dead listener on that target's `localTunnelPort`. The wrapper detects and kills it automatically before re-establishing; if you're debugging by hand: `lsof -n -ti TCP:<N> -sTCP:LISTEN \| xargs kill` (example's port is `18765`). |
+| Wrapper logs `tunnel is up but worker isn't responding` | The network/SSH path is fine, but the worker process isn't running on the remote host — it does **not** auto-start on boot. The wrapper auto-starts it via that target's `taskName` scheduled task; if that still fails, SSH in and check manually (example: `Get-ScheduledTaskInfo -TaskName RemoteWinWorker` and `Get-Content C:\Users\user\remote-win\worker.log -Tail 30`). |
 | `401 unauthorized` | Token mismatch. The exact same `REMOTE_WIN_TOKEN` must be set on both sides. |
 | `health` shows `"desktop": false` | `@nut-tree-fork/libnut` failed to load on the worker. Re-run `npm install` on the Windows PC; on Linux X11 is required (Wayland is unsupported). |
 | Clicks land in the wrong place | High-DPI scaling; the worker reads DPI from the registry. Verify `health.screen.scaleFactor`; ensure the screenshot resolution matches what the agent reasons against. |
 | `health` shows `"browser": false` | No Chrome/Edge/Brave found, or `puppeteer-core` not installed. Browser actions are optional. |
 | Screenshot fails on macOS worker | Grant Screen Recording permission to the terminal/host process. |
 | Terminal command `refused: …` | Hit a safety guardrail. Use a narrower command; the block is intentional. |
-| Self-signed TLS errors from the controller | Set `REMOTE_WIN_INSECURE_TLS=1` (only on a trusted VPN). |
+| Self-signed TLS errors from the controller | Set `REMOTE_WIN_INSECURE_TLS=1` (only on a trusted private network). |
 
 ## Verify locally before deploying
 

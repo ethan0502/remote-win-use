@@ -4,8 +4,14 @@ A private, self-hosted remote-desktop automation system, built using
 automation primitives originally from [Open Computer Use](https://github.com/coasty-ai/open-computer-use)
 but not maintained as a fork of it — this repo's history starts at its own
 initial commit. It does one thing: drive a **remote Windows desktop from
-an AI coding agent on your Mac**, over a private VPN, with no hosted backend,
-no Supabase, no Stripe, no AWS.
+an AI coding agent on your Mac**, over any private network the two machines
+share, with no hosted backend, no Supabase, no Stripe, no AWS.
+
+A VPN (WireGuard, in this repo's own deployment and examples) is one way to
+get that reachability, not a requirement — the tool only needs the controller
+to be able to reach the worker's HTTP/WebSocket port (directly, over a plain
+LAN, through an SSH tunnel, via Tailscale, etc.); nothing here is
+WireGuard-specific.
 
 It exposes standard MCP (Model Context Protocol) servers, so it isn't tied to
 any one agent — Claude Code is the one used throughout this repo's examples
@@ -38,8 +44,10 @@ documented there in full. This README is the architecture map.
 
 Your AI coding agent (Claude Code, Cursor, Codex, ...) runs on the Mac. The
 thing that needs controlling — mouse, keyboard, screenshots, a terminal,
-CorelDRAW, Photoshop — is a Windows PC reachable only over WireGuard.
-`remote-win/` bridges that gap with two small processes and a shared secret:
+CorelDRAW, Photoshop — is a Windows PC reachable over some private network
+path (this repo's own deployment uses WireGuard, but any reachable path
+works). `remote-win/` bridges that gap with two small processes and a shared
+secret:
 
 ```
 Mac (controller)
@@ -52,7 +60,7 @@ Mac (controller)
 | remote-win CLI      |
 +---------------------+
       |
-      | HTTP + WebSocket, bearer token, over VPN
+      | HTTP + WebSocket, bearer token, over the private network
       v
 
 Windows target (worker)
@@ -194,8 +202,9 @@ selection, even though the click coordinates and OS focus are both correct.
 
 Every MCP server registration points at a wrapper script, not directly at the
 worker. The wrapper exists because "the tunnel/worker died since last time"
-is the normal case for a VPN-connected machine, not the exception — Claude
-Code should never have to know that.
+is the normal case for a machine reached over an intermittent network path
+(VPN, SSH-only host, or otherwise), not the exception — the calling agent
+should never have to know that.
 
 ```mermaid
 sequenceDiagram
@@ -216,7 +225,7 @@ sequenceDiagram
         W->>Tun: ssh -L PORT:remoteBind sshTarget
         Tun-->>W: tunnel established
     else nothing listening
-        W->>Tun: ssh -L PORT:remoteBind sshTarget<br/>(short ConnectTimeout — fail fast if VPN is down)
+        W->>Tun: ssh -L PORT:remoteBind sshTarget<br/>(short ConnectTimeout — fail fast if the network path is down)
         Tun-->>W: tunnel established
     end
 
@@ -233,10 +242,12 @@ sequenceDiagram
     Note over CC,Win: from here it's the normal stdio MCP session
 ```
 
-A downed WireGuard tunnel itself is the one failure this can't fix — that
-needs the WireGuard.app GUI (App Store build, no headless CLI toggle) — but
-the wrapper fails fast instead of hanging toward the calling agent's connect
-timeout, and says exactly which step failed.
+A downed underlying network path itself is the one failure this can't fix —
+if you're on WireGuard (as this repo's own deployment is), that means
+reopening the WireGuard.app GUI (App Store build, no headless CLI toggle);
+for another transport, whatever brings that path back — but the wrapper
+fails fast instead of hanging toward the calling agent's connect timeout,
+and says exactly which step failed.
 
 <br />
 
@@ -537,15 +548,17 @@ not the manual.
 ## Security model
 
 - The worker is a full remote-control surface, protected **only** by a bearer
-  token and by binding to the VPN interface — never `0.0.0.0` on an untrusted
-  network.
+  token and by binding to the private-network interface (VPN, LAN, or
+  whatever the controller actually reaches it through) — never `0.0.0.0` on
+  an untrusted network.
 - Token comparison is timing-safe; on the WebSocket channel it travels in the
   `hello` frame body, not the URL.
 - Built-in guardrails refuse catastrophic shell commands (`rm -rf /`, disk
   format, shutdown, fork bombs) and block credential paths (`~/.ssh`, cloud
   creds); secrets are stripped from spawned-shell environments.
-- Prefer TLS (`REMOTE_WIN_TLS_*`) if the transport isn't already encrypted by
-  the VPN layer itself.
+- Prefer TLS (`REMOTE_WIN_TLS_*`) if the transport isn't already encrypted at
+  the network layer (a VPN gives you this for free; a plain LAN or SSH
+  tunnel may not).
 
 <br />
 
