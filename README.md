@@ -7,13 +7,13 @@ initial commit. It does one thing: drive a **remote Windows desktop from
 Claude Code on this Mac**, over a private VPN, with no hosted backend, no
 Supabase, no Stripe, no AWS.
 
-Everything that matters lives under **[`remote-win/`](remote-win/)**. The rest
-of the tree (`app/`, `electron/`, `mcp/`, `backend/`-style infra) is vestigial
-upstream code from the original OSS project and is not part of this repo's
-actual usage — the automation *core* it shipped (`@nut-tree-fork/libnut` for
-input, PowerShell/bash for terminal, `puppeteer-core` for browser) was reused,
-but the product around it (chat UI, billing, multi-agent orchestration) was
-not.
+Everything lives under **[`remote-win/`](remote-win/)**. The upstream project's
+product shell — chat UI, billing, multi-agent orchestration, and the
+`app/`/`electron/`/`mcp/`/`backend/`-style infra around it — was never part of
+this repo's actual usage and has since been deleted outright; only the
+automation *core* (`@nut-tree-fork/libnut` for input, PowerShell/bash for
+terminal, `puppeteer-core` for browser) was reused, and it now lives entirely
+inside `remote-win/`.
 
 The day-to-day usage guide lives in
 **[`skills/remote-win-use/SKILL.md`](skills/remote-win-use/SKILL.md)** — setup,
