@@ -6,9 +6,12 @@ description: Use when you need to control a remote Windows (or any) desktop from
 # remote-win-use
 
 Drive a remote desktop from a controller machine. The controller (your Mac
-running Claude Code) only orchestrates; **all input, screenshots, and terminal
-commands execute on the remote worker** (the Windows PC), reached over a private
-network/VPN.
+running an MCP-compatible AI coding agent — Claude Code, Cursor, Codex, or
+otherwise) only orchestrates; **all input, screenshots, and terminal commands
+execute on the remote worker** (the Windows PC), reached over a private
+network/VPN. This guide's concrete registration steps (`~/.claude.json`,
+`claude mcp get`, ...) are written for Claude Code specifically; other MCP
+clients register the same wrapper scripts through their own config mechanism.
 
 This skill documents the implementation that actually ships in `remote-win/`.
 
@@ -16,7 +19,7 @@ This skill documents the implementation that actually ships in `remote-win/`.
 
 ```
 Mac controller  ──HTTP + WebSocket (bearer token)──▶  Windows worker
-  • Claude Code (MCP: remote_win_*)                     remote-win-worker
+  • AI coding agent (MCP: remote_win_*)                  remote-win-worker
   • remote-win CLI                                        • desktop: @nut-tree-fork/libnut (mouse/keyboard/scroll/drag)
   • RemoteWinClient (src/controller/client.ts)           • screenshot: native PowerShell GDI (no Electron)
                                                          • terminal: PowerShell / cmd / bash
@@ -30,9 +33,9 @@ Mac controller  ──HTTP + WebSocket (bearer token)──▶  Windows worker
   per-action retries are built in.
 - **Controller** (`remote-win/src/controller/`): a typed client (`client.ts`), a
   CLI (`cli.ts`, bin `remote-win`), and an **MCP server** (`mcp.ts`, bin
-  `remote-win-mcp`) that exposes `remote_win_*` tools to Claude Code. The
-  `remote_win_screenshot` tool returns the screen as an **image** so the model
-  can see and decide where to click.
+  `remote-win-mcp`) that exposes `remote_win_*` tools to whichever MCP client
+  is connected. The `remote_win_screenshot` tool returns the screen as an
+  **image** so the model can see and decide where to click.
 - **Protocol** (`remote-win/src/protocol.ts`): the shared wire contract.
 
 The OSS repo ships the Electron worker but not its orchestrator (that was the
@@ -119,6 +122,12 @@ npm run controller -- watch --screen --interval 1000 -o ./frames   # live stream
 `npm run controller --`.)
 
 ## Using it from Claude Code (MCP)
+
+The steps below are written for Claude Code's MCP registration mechanism
+(`~/.claude.json`, `claude mcp` CLI). Any other MCP-compatible client — Cursor,
+Codex, etc. — follows the same underlying model (one remote machine = one MCP
+server, launched through the same wrapper script), just through that client's
+own config format; consult its docs for the equivalent of the steps below.
 
 Each remote machine is registered as its **own** MCP server, named
 `remote-win-<target>` (e.g. `remote-win-example`), all launched through the same

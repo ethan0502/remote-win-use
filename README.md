@@ -4,8 +4,18 @@ A private, self-hosted remote-desktop automation system, built using
 automation primitives originally from [Open Computer Use](https://github.com/coasty-ai/open-computer-use)
 but not maintained as a fork of it — this repo's history starts at its own
 initial commit. It does one thing: drive a **remote Windows desktop from
-Claude Code on this Mac**, over a private VPN, with no hosted backend, no
-Supabase, no Stripe, no AWS.
+an AI coding agent on this Mac**, over a private VPN, with no hosted backend,
+no Supabase, no Stripe, no AWS.
+
+It exposes standard MCP (Model Context Protocol) servers, so it isn't tied to
+any one agent — Claude Code is the one used throughout this repo's examples
+and setup instructions (it's what `~/.claude.json`, `claude mcp get`, etc.
+below refer to), but any MCP-compatible client — Cursor, Codex, or otherwise —
+can register the same wrapper scripts as its own MCP servers and get the same
+`remote_win_*` / `coreldraw_*` / `photoshop_*` tools. The registration
+mechanics differ per client (each has its own MCP config format/location), so
+adapt the concrete steps in `skills/remote-win-use/SKILL.md` to whichever
+client you're using.
 
 Everything lives under **[`remote-win/`](remote-win/)**. The upstream project's
 product shell — chat UI, billing, multi-agent orchestration, and the
@@ -26,15 +36,15 @@ documented there in full. This README is the architecture map.
 
 ## What problem this solves
 
-Claude Code runs on the Mac. The thing that needs controlling — mouse,
-keyboard, screenshots, a terminal, CorelDRAW, Photoshop — is a Windows PC
-reachable only over WireGuard. `remote-win/` bridges that gap with two small
-processes and a shared secret:
+Your AI coding agent (Claude Code, Cursor, Codex, ...) runs on the Mac. The
+thing that needs controlling — mouse, keyboard, screenshots, a terminal,
+CorelDRAW, Photoshop — is a Windows PC reachable only over WireGuard.
+`remote-win/` bridges that gap with two small processes and a shared secret:
 
 ```
 Mac (controller)
 +---------------------+
-| Claude Code         |
+| AI coding agent     |
 |   MCP: remote_win_* |
 |   MCP: coreldraw_*  |
 |   MCP: photoshop_*  |
@@ -225,7 +235,7 @@ sequenceDiagram
 
 A downed WireGuard tunnel itself is the one failure this can't fix — that
 needs the WireGuard.app GUI (App Store build, no headless CLI toggle) — but
-the wrapper fails fast instead of hanging toward Claude Code's connect
+the wrapper fails fast instead of hanging toward the calling agent's connect
 timeout, and says exactly which step failed.
 
 <br />
