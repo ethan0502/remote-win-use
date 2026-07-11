@@ -281,7 +281,7 @@ sequenceDiagram
     participant COM as CorelDRAW.Application (COM)
 
     CC->>W: spawn (REMOTE_WIN_TARGET=example)
-    W->>SSH: ssh -T sshTarget "cd remote-win; node dist/coreldraw/mcp.js"
+    W->>SSH: ssh -T sshTarget "cd remote-win#59; node dist/coreldraw/mcp.js"
     SSH->>MCP: stdio JSON-RPC begins
     CC->>MCP: coreldraw_export_png({outputPath, width, height})
     MCP->>Client: exportPng(outputPath, sourcePath, width, height)
@@ -294,7 +294,7 @@ sequenceDiagram
         PS->>PS: Assembly.LoadFrom(cached dll)
     else not cached (first call, or version bump)
         PS->>PS: TypeLibConverter.ConvertTypeLibToAssembly<br/>(VGCoreAuto.tlb → in-memory assembly)
-        PS->>PS: SetCurrentDirectory(cache dir); Assembly.Save(...)
+        PS->>PS: SetCurrentDirectory(cache dir)#59; Assembly.Save(...)
     end
 
     PS->>COM: reflected IVGDocument.ExportBitmap(16 args)<br/>— early-bound call, NOT late-bound COM dispatch
