@@ -90,7 +90,7 @@ explicitly to the VPN/private-network address before controlling it from the Mac
 Run it in the user's interactive desktop session (libnut needs a real session;
 a headless service/SSH-only session can't synthesize input).
 
-### Controller (this Mac) — required env
+### Controller (your Mac) — required env
 
 | Var | Required | Example |
 | --- | --- | --- |
@@ -301,7 +301,7 @@ machine:
 npx -y --registry=https://registry.npmmirror.com @alisaitteke/photoshop-mcp
 ```
 
-Configured server on this Mac:
+Configured server on your Mac:
 
 ```json
 {

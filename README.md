@@ -4,7 +4,7 @@ A private, self-hosted remote-desktop automation system, built using
 automation primitives originally from [Open Computer Use](https://github.com/coasty-ai/open-computer-use)
 but not maintained as a fork of it — this repo's history starts at its own
 initial commit. It does one thing: drive a **remote Windows desktop from
-an AI coding agent on this Mac**, over a private VPN, with no hosted backend,
+an AI coding agent on your Mac**, over a private VPN, with no hosted backend,
 no Supabase, no Stripe, no AWS.
 
 It exposes standard MCP (Model Context Protocol) servers, so it isn't tied to
