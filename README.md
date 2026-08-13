@@ -7,6 +7,10 @@ initial commit. It does one thing: drive a **remote Windows desktop from
 an AI coding agent on your Mac**, over any private network the two machines
 share, with no hosted backend, no Supabase, no Stripe, no AWS.
 
+Developed and used privately from June 2026 and published on 11 July
+2026, so the commit dates reflect publication rather than the
+development timeline.
+
 A VPN (WireGuard, in this repo's own deployment and examples) is one way to
 get that reachability, not a requirement — the tool only needs the controller
 to be able to reach the worker's HTTP/WebSocket port (directly, over a plain
